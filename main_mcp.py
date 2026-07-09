@@ -27,11 +27,13 @@ async def main():
             continue
 
         try:
-
             result = await query_database(user_question)
             print_result(result)
         except Exception as e:
-            print(f" Something went wrong: {e}")
+            import traceback
+
+            print(f" Something went wrong:")
+            traceback.print_exc()
 
         print("\n" + "-" * 60 + "\n")
 

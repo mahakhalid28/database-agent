@@ -1,11 +1,5 @@
-# create_database.py
-# This script builds a small sample database with 3 connected tables.
-# We only need to run this ONCE to set up our data.
-
 import sqlite3
 
-# Connect to (or create) a database file called sample.db
-# If sample.db doesn't exist yet, SQLite creates it automatically.
 conn = sqlite3.connect("sample.db")
 cursor = conn.cursor()
 

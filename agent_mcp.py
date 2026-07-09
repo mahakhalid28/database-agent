@@ -6,6 +6,8 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import StateGraph, MessagesState, START, END
 from langgraph.prebuilt import ToolNode
+from cache import get_cached_response, save_to_cache
+from semantic_cache import get_semantic_cached_response, save_to_semantic_cache
 from typing import Literal
 
 load_dotenv()
@@ -14,6 +16,7 @@ server_params = StdioServerParameters(
     command="python",
     args=["sql_mcp_server.py"],
 )
+
 
 SYSTEM_PROMPT = """You are a database assistant. You help users query a database using natural language.
 
@@ -39,13 +42,20 @@ def extract_text(content):
 
 async def query_database(user_question: str):
 
+    cached_result = get_cached_response(user_question)
+    if cached_result is not None:
+        return cached_result
+    semantic_result = get_semantic_cached_response(user_question)
+    if semantic_result is not None:
+        return semantic_result
+
     async with stdio_client(server_params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
 
             tools = await load_mcp_tools(session)
 
-            llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0)
+            llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash-lite", temperature=0)
             llm_with_tools = llm.bind_tools(tools)
 
             def call_llm(state: MessagesState):
@@ -84,8 +94,13 @@ async def query_database(user_question: str):
 
             explanation = extract_text(messages[-1].content)
 
-            return {
+            final_result = {
                 "raw_data": raw_data,
                 "explanation": explanation,
                 "full_messages": messages,
             }
+
+            save_to_cache(user_question, final_result)
+            save_to_semantic_cache(user_question, final_result)
+
+            return final_result
